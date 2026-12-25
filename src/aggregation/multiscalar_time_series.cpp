@@ -22,6 +22,8 @@
 // THE SOFTWARE.
 
 
+#include <stdexcept>
+
 #include "aggregation/multiscalar_time_series.hpp"
 
 
