@@ -92,7 +92,9 @@ AbstractProbePathFinder::findMinimalFreeDistance(
     real minimalFreeDistance = std::numeric_limits<real>::infinity();            // radius of maximal non-overlapping sphere
 
     // convert point in optimisation space to point in configuration space:
-    gmx::AnalysisNeighborhoodPositions probePos(optimToConfig(optimSpacePos).as_vec());
+    // AnalysisNeighborhoodPositions borrows the coordinates for the pair search.
+    const gmx::RVec position = optimToConfig(optimSpacePos);
+    gmx::AnalysisNeighborhoodPositions probePos(position.as_vec());
 
     // begin a pair search:
     gmx::AnalysisNeighborhoodPairSearch nbPairSearch = nbSearch_.startPairSearch(probePos);

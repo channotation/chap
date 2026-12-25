@@ -25,12 +25,25 @@
 #include <algorithm>
 #include <functional>
 #include <fstream>
+#include <stdexcept>
 
 #include <gtest/gtest.h>
 
 #include <gromacs/math/3dtransforms.h>
 
 #include "path-finding/inplane_optimised_probe_path_finder.hpp"
+
+
+TEST(PathFindingParametersTest, NeighbourhoodCutoffIsOptional)
+{
+    PathFindingParameters params;
+    EXPECT_FALSE(params.nbhCutoffIsSet());
+    EXPECT_THROW(params.nbhCutoff(), std::logic_error);
+
+    params.setNbhCutoff(1.5);
+    EXPECT_TRUE(params.nbhCutoffIsSet());
+    EXPECT_EQ(1.5, params.nbhCutoff());
+}
 
 
 /*!
@@ -219,130 +232,128 @@ class InplaneOptimisedProbePathFinderTest : public ::testing::Test
  * assess the capability of the simulated annealing engine to exit local
  * optima.
  */
-// NOTE: this test fails in Travis cloud, but not locally
-// NOTE: could be a memory issue?
-// TEST_F(InplaneOptimisedProbePathFinderTest, InplaneOptimisedProbePathFinderXDirTest)
-// {
-//     // set up periodic boundary conditions:
-//     t_pbc pbc;
-//     set_pbc(&pbc, 1, boxMat_);
-//
-//     // set parameters to defaults:
-//     std::map<std::string, real> params = params_;
-//
-//     // define pore parameters:
-//     real poreLength = 2.0;
-//     real poreCentreRadius = 0.25;
-//     real poreVdwRadius = 0.2;
-//     gmx::RVec poreCentre(0.0, 0.0, 0.0);
-//     int poreDir = XX;
-//     int notPoreDirA = ZZ;
-//     int notPoreDirB = YY;
-//
-//     // calculate true pore radius:
-//     real poreMinFreeRadius = poreCentreRadius - poreVdwRadius;
-//     real poreMaxFreeRadius = std::sqrt(std::pow(poreVdwRadius/4.0, 2.0) +
-//                              std::pow(poreCentreRadius, 2.0)) - poreVdwRadius;
-//
-//     // create pore pointing in the z-direction:
-//     std::vector<gmx::RVec> particleCentres = makePore(poreLength,
-//                                                       poreCentreRadius,
-//                                                       poreVdwRadius,
-//                                                       poreCentre,
-//                                                       poreDir);
-//     std::vector<real> vdwRadii;
-//     vdwRadii.insert(vdwRadii.begin(), particleCentres.size(), poreVdwRadius);
-//
-//     // prepare an analysis neighborhood:
-//     gmx::AnalysisNeighborhood nbh;
-//     nbh.setCutoff(0.0);
-//     nbh.setXYMode(false);
-//     nbh.setMode(gmx::AnalysisNeighborhood::eSearchMode_Grid);
-//
-//     // prepare neighborhood search:
-//     gmx::AnalysisNeighborhoodPositions nbhPos(particleCentres);
-//     gmx::AnalysisNeighborhoodSearch nbSearch = nbh.initSearch(&pbc,
-//                                                               nbhPos);
-//
-//     // prepare path finder:
-//     gmx::RVec initProbePos(poreCentre[XX] + 0.1*poreCentreRadius,
-//                            poreCentre[YY] - 0.3*poreCentreRadius,
-//                            poreCentre[ZZ] + 0.3*poreCentreRadius);
-//     gmx::RVec chanDirVec(1.0, 0.05, 0.5);
-//
-//     // create path finder:
-//     InplaneOptimisedProbePathFinder pfm(params,
-//                                         initProbePos,
-//                                         chanDirVec,
-//                                         &pbc,
-//                                         nbhPos,
-//                                         vdwRadii);
-//
-//     // set path finder parameters:
-//     // TODO: have to transfer all parameters from constructor to here:
-//     PathFindingParameters par;
-//     par.setProbeStepLength(params["pfProbeStepLength"]);
-//     par.setMaxProbeRadius(params["pfProbeMaxRadius"]);
-//     par.setMaxProbeSteps(params["pfProbeMaxSteps"]);
-//     pfm.setParameters(par);
-//
-//     // find and extract path and path points:
-//     pfm.findPath();
-//     std::vector<real> radii = pfm.pathRadii();
-//     std::vector<gmx::RVec> points = pfm.pathPoints();
-//
-//     // check that no points are negative:
-//     std::function<bool(real)> lt;
-//     lt = std::bind(isLesserThan, std::placeholders::_1, 0.0);
-//     int nNegative = std::count_if(radii.begin(), radii.end(), lt);
-//     ASSERT_GE(0, nNegative);
-//
-//     // check that no more than two points exceed the termination radius:
-//     std::function<bool(real)> gt;
-//     gt = std::bind(isGreaterThan, std::placeholders::_1, params["pfProbeMaxRadius"]);
-//     int nGreaterLimit = std::count_if(radii.begin(), radii.end(), gt);
-//     ASSERT_GE(2, nGreaterLimit);
-//
-//     // extract the pore internal points:
-//     std::vector<real> internalRadii;
-//     std::vector<gmx::RVec> internalPoints;
-//     for(unsigned int i = 0; i < radii.size(); i++)
-//     {
-//         if( points[i][poreDir] >= poreCentre[poreDir] - 0.5*poreLength &&
-//             points[i][poreDir] <= poreCentre[poreDir] + 0.5*poreLength )
-//         {
-//             internalPoints.push_back(points[i]);
-//             internalRadii.push_back(radii[i]);
-//         }
-//     }
-//
-//     // check that all internal radii have the minimal free distance:
-//     real minFreeRadTol = 10*std::numeric_limits<real>::epsilon();
-//     for(unsigned int i = 0; i < internalRadii.size(); i++)
-//     {
-//         ASSERT_LE(poreMinFreeRadius - minFreeRadTol, internalRadii[i]);
-//     }
-//
-//     // check that all internal radii have less than the maximal free distance:
-//     real maxFreeRadTol = 10*std::numeric_limits<real>::epsilon();
-//     for(unsigned int i = 0; i < internalRadii.size(); i++)
-//     {
-//
-//         ASSERT_GE(poreMaxFreeRadius + maxFreeRadTol, internalRadii[i]);
-//     }
-//
-//     // check that all internal points lie on the centreline:
-//     real clDistTol = 10*std::numeric_limits<real>::epsilon();
-//     for(unsigned int i = 0; i < internalPoints.size(); i++)
-//     {
-//         ASSERT_NEAR(poreCentre[notPoreDirA],
-//                     internalPoints[i][notPoreDirA],
-//                     clDistTol);
-//         ASSERT_NEAR(poreCentre[notPoreDirB],
-//                     internalPoints[i][notPoreDirB],
-//                     clDistTol);
-//     }
-// }
+TEST_F(InplaneOptimisedProbePathFinderTest, InplaneOptimisedProbePathFinderXDirTest)
+{
+    // set up periodic boundary conditions:
+    t_pbc pbc;
+    set_pbc(&pbc, 1, boxMat_);
+
+    // set parameters to defaults:
+    std::map<std::string, real> params = params_;
+
+    // define pore parameters:
+    real poreLength = 2.0;
+    real poreCentreRadius = 0.25;
+    real poreVdwRadius = 0.2;
+    gmx::RVec poreCentre(0.0, 0.0, 0.0);
+    int poreDir = XX;
+    int notPoreDirA = ZZ;
+    int notPoreDirB = YY;
+
+    // calculate true pore radius:
+    real poreMinFreeRadius = poreCentreRadius - poreVdwRadius;
+    real poreMaxFreeRadius = std::sqrt(std::pow(poreVdwRadius/4.0, 2.0) +
+                             std::pow(poreCentreRadius, 2.0)) - poreVdwRadius;
+
+    // create pore pointing in the z-direction:
+    std::vector<gmx::RVec> particleCentres = makePore(poreLength,
+                                                      poreCentreRadius,
+                                                      poreVdwRadius,
+                                                      poreCentre,
+                                                      poreDir);
+    std::vector<real> vdwRadii;
+    vdwRadii.insert(vdwRadii.begin(), particleCentres.size(), poreVdwRadius);
+
+    // prepare an analysis neighborhood:
+    gmx::AnalysisNeighborhood nbh;
+    nbh.setCutoff(0.0);
+    nbh.setXYMode(false);
+    nbh.setMode(gmx::AnalysisNeighborhood::eSearchMode_Grid);
+
+    // prepare neighborhood search:
+    gmx::AnalysisNeighborhoodPositions nbhPos(particleCentres);
+    gmx::AnalysisNeighborhoodSearch nbSearch = nbh.initSearch(&pbc,
+                                                              nbhPos);
+
+    // prepare path finder:
+    gmx::RVec initProbePos(poreCentre[XX] + 0.1*poreCentreRadius,
+                           poreCentre[YY] - 0.3*poreCentreRadius,
+                           poreCentre[ZZ] + 0.3*poreCentreRadius);
+    gmx::RVec chanDirVec(1.0, 0.05, 0.5);
+
+    // create path finder:
+    InplaneOptimisedProbePathFinder pfm(params,
+                                        initProbePos,
+                                        chanDirVec,
+                                        &pbc,
+                                        nbhPos,
+                                        vdwRadii);
+
+    // set path finder parameters:
+    // TODO: have to transfer all parameters from constructor to here:
+    PathFindingParameters par;
+    par.setProbeStepLength(params["pfProbeStepLength"]);
+    par.setMaxProbeRadius(params["pfProbeMaxRadius"]);
+    par.setMaxProbeSteps(params["pfProbeMaxSteps"]);
+    pfm.setParameters(par);
+
+    // find and extract path and path points:
+    pfm.findPath();
+    std::vector<real> radii = pfm.pathRadii();
+    std::vector<gmx::RVec> points = pfm.pathPoints();
+
+    // check that no points are negative:
+    std::function<bool(real)> lt;
+    lt = std::bind(isLesserThan, std::placeholders::_1, 0.0);
+    int nNegative = std::count_if(radii.begin(), radii.end(), lt);
+    ASSERT_GE(0, nNegative);
+
+    // check that no more than two points exceed the termination radius:
+    std::function<bool(real)> gt;
+    gt = std::bind(isGreaterThan, std::placeholders::_1, params["pfProbeMaxRadius"]);
+    int nGreaterLimit = std::count_if(radii.begin(), radii.end(), gt);
+    ASSERT_GE(2, nGreaterLimit);
+
+    // extract the pore internal points:
+    std::vector<real> internalRadii;
+    std::vector<gmx::RVec> internalPoints;
+    for(unsigned int i = 0; i < radii.size(); i++)
+    {
+        if( points[i][poreDir] >= poreCentre[poreDir] - 0.5*poreLength &&
+            points[i][poreDir] <= poreCentre[poreDir] + 0.5*poreLength )
+        {
+            internalPoints.push_back(points[i]);
+            internalRadii.push_back(radii[i]);
+        }
+    }
+
+    // check that all internal radii have the minimal free distance:
+    real minFreeRadTol = 10*std::numeric_limits<real>::epsilon();
+    for(unsigned int i = 0; i < internalRadii.size(); i++)
+    {
+        ASSERT_LE(poreMinFreeRadius - minFreeRadTol, internalRadii[i]);
+    }
+
+    // check that all internal radii have less than the maximal free distance:
+    real maxFreeRadTol = 10*std::numeric_limits<real>::epsilon();
+    for(unsigned int i = 0; i < internalRadii.size(); i++)
+    {
+
+        ASSERT_GE(poreMaxFreeRadius + maxFreeRadTol, internalRadii[i]);
+    }
+
+    // check that all internal points lie on the centreline:
+    real clDistTol = 10*std::numeric_limits<real>::epsilon();
+    for(unsigned int i = 0; i < internalPoints.size(); i++)
+    {
+        ASSERT_NEAR(poreCentre[notPoreDirA],
+                    internalPoints[i][notPoreDirA],
+                    clDistTol);
+        ASSERT_NEAR(poreCentre[notPoreDirB],
+                    internalPoints[i][notPoreDirB],
+                    clDistTol);
+    }
+}
 
 
 /*!
@@ -354,129 +365,127 @@ class InplaneOptimisedProbePathFinderTest : public ::testing::Test
  * such as the pore and van-der-Waals radii, the initial probe position, and
  * the channel direction vector are slightly different.
  */
-// NOTE: this test fails in Travis cloud, but not locally
-// NOTE: could be a memory issue?
-// TEST_F(InplaneOptimisedProbePathFinderTest, InplaneOptimisedProbePathFinderYDirTest)
-// {
-//     // set up periodic boundary conditions:
-//     t_pbc pbc;
-//     set_pbc(&pbc, 1, boxMat_);
-//
-//     // set parameters to defaults:
-//     std::map<std::string, real> params = params_;
-//
-//     // define pore parameters:
-//     real poreLength = 2.0;
-//     real poreCentreRadius = 0.5;
-//     real poreVdwRadius = 0.2;
-//     gmx::RVec poreCentre(0.0, 0.0, 0.0);
-//     int poreDir = YY;
-//     int notPoreDirA = XX;
-//     int notPoreDirB = ZZ;
-//
-//     // calculate true pore radius:
-//     real poreMinFreeRadius = poreCentreRadius - poreVdwRadius;
-//     real poreMaxFreeRadius = std::sqrt(std::pow(poreVdwRadius/4.0, 2.0) +
-//                              std::pow(poreCentreRadius, 2.0)) - poreVdwRadius;
-//
-//     // create pore pointing in the z-direction:
-//     std::vector<gmx::RVec> particleCentres = makePore(poreLength,
-//                                                       poreCentreRadius,
-//                                                       poreVdwRadius,
-//                                                       poreCentre,
-//                                                       poreDir);
-//     std::vector<real> vdwRadii;
-//     vdwRadii.insert(vdwRadii.begin(), particleCentres.size(), poreVdwRadius);
-//
-//     // prepare an analysis neighborhood:
-//     gmx::AnalysisNeighborhood nbh;
-//     nbh.setCutoff(0.0);
-//     nbh.setXYMode(false);
-//     nbh.setMode(gmx::AnalysisNeighborhood::eSearchMode_Grid);
-//
-//     // prepare neighborhood search:
-//     gmx::AnalysisNeighborhoodPositions nbhPos(particleCentres);
-//     gmx::AnalysisNeighborhoodSearch nbSearch = nbh.initSearch(&pbc,
-//                                                               nbhPos);
-//
-//     // prepare path finder:
-//     gmx::RVec initProbePos(poreCentre[XX] + 0.1*poreCentreRadius,
-//                            poreCentre[YY] - 0.5*poreCentreRadius,
-//                            poreCentre[ZZ] + 0.3*poreCentreRadius);
-//     gmx::RVec chanDirVec(0.5, 1.0, 0.5);
-//
-//     // create path finder:
-//     InplaneOptimisedProbePathFinder pfm(params,
-//                                         initProbePos,
-//                                         chanDirVec,
-//                                         &pbc,
-//                                         nbhPos,
-//                                         vdwRadii);
-//
-//     // set path finder parameters:
-//     // TODO: have to transfer all parameters from constructor to here:
-//     PathFindingParameters par;
-//     par.setProbeStepLength(params["pfProbeStepLength"]);
-//     par.setMaxProbeRadius(params["pfProbeMaxRadius"]);
-//     par.setMaxProbeSteps(params["pfProbeMaxSteps"]);
-//     pfm.setParameters(par);
-//
-//     // find and extract path and path points:
-//     pfm.findPath();
-//     std::vector<real> radii = pfm.pathRadii();
-//     std::vector<gmx::RVec> points = pfm.pathPoints();
-//
-//     // check that no points are negative:
-//     std::function<bool(real)> lt;
-//     lt = std::bind(isLesserThan, std::placeholders::_1, 0.0);
-//     int nNegative = std::count_if(radii.begin(), radii.end(), lt);
-//     ASSERT_GE(0, nNegative);
-//
-//     // check that no more than two points exceed the termination radius:
-//     std::function<bool(real)> gt;
-//     gt = std::bind(isGreaterThan, std::placeholders::_1, params["pfProbeMaxRadius"]);
-//     int nGreaterLimit = std::count_if(radii.begin(), radii.end(), gt);
-//     ASSERT_GE(2, nGreaterLimit);
-//
-//     // extract the pore internal points:
-//     std::vector<real> internalRadii;
-//     std::vector<gmx::RVec> internalPoints;
-//     for(unsigned int i = 0; i < radii.size(); i++)
-//     {
-//         if( points[i][poreDir] >= poreCentre[poreDir] - 0.5*poreLength &&
-//             points[i][poreDir] <= poreCentre[poreDir] + 0.5*poreLength )
-//         {
-//             internalPoints.push_back(points[i]);
-//             internalRadii.push_back(radii[i]);
-//         }
-//     }
-//
-//     // check that all internal radii have the minimal free distance:
-//     real minFreeRadTol = 10*std::numeric_limits<real>::epsilon();
-//     for(unsigned int i = 0; i < internalRadii.size(); i++)
-//     {
-//         ASSERT_LE(poreMinFreeRadius - minFreeRadTol, internalRadii[i]);
-//     }
-//
-//     // check that all internal radii have less than the maximal free distance:
-//     real maxFreeRadTol = 10*std::numeric_limits<real>::epsilon();
-//     for(unsigned int i = 0; i < internalRadii.size(); i++)
-//     {
-//         ASSERT_GE(poreMaxFreeRadius + maxFreeRadTol, internalRadii[i]);
-//     }
-//
-//     // check that all internal points lie on the centreline:
-//     real clDistTol = 10*std::numeric_limits<real>::epsilon();
-//     for(unsigned int i = 0; i < internalPoints.size(); i++)
-//     {
-//         ASSERT_NEAR(poreCentre[notPoreDirA],
-//                     internalPoints[i][notPoreDirA],
-//                     clDistTol);
-//         ASSERT_NEAR(poreCentre[notPoreDirB],
-//                     internalPoints[i][notPoreDirB],
-//                     clDistTol);
-//     }
-// }
+TEST_F(InplaneOptimisedProbePathFinderTest, InplaneOptimisedProbePathFinderYDirTest)
+{
+    // set up periodic boundary conditions:
+    t_pbc pbc;
+    set_pbc(&pbc, 1, boxMat_);
+
+    // set parameters to defaults:
+    std::map<std::string, real> params = params_;
+
+    // define pore parameters:
+    real poreLength = 2.0;
+    real poreCentreRadius = 0.5;
+    real poreVdwRadius = 0.2;
+    gmx::RVec poreCentre(0.0, 0.0, 0.0);
+    int poreDir = YY;
+    int notPoreDirA = XX;
+    int notPoreDirB = ZZ;
+
+    // calculate true pore radius:
+    real poreMinFreeRadius = poreCentreRadius - poreVdwRadius;
+    real poreMaxFreeRadius = std::sqrt(std::pow(poreVdwRadius/4.0, 2.0) +
+                             std::pow(poreCentreRadius, 2.0)) - poreVdwRadius;
+
+    // create pore pointing in the z-direction:
+    std::vector<gmx::RVec> particleCentres = makePore(poreLength,
+                                                      poreCentreRadius,
+                                                      poreVdwRadius,
+                                                      poreCentre,
+                                                      poreDir);
+    std::vector<real> vdwRadii;
+    vdwRadii.insert(vdwRadii.begin(), particleCentres.size(), poreVdwRadius);
+
+    // prepare an analysis neighborhood:
+    gmx::AnalysisNeighborhood nbh;
+    nbh.setCutoff(0.0);
+    nbh.setXYMode(false);
+    nbh.setMode(gmx::AnalysisNeighborhood::eSearchMode_Grid);
+
+    // prepare neighborhood search:
+    gmx::AnalysisNeighborhoodPositions nbhPos(particleCentres);
+    gmx::AnalysisNeighborhoodSearch nbSearch = nbh.initSearch(&pbc,
+                                                              nbhPos);
+
+    // prepare path finder:
+    gmx::RVec initProbePos(poreCentre[XX] + 0.1*poreCentreRadius,
+                           poreCentre[YY] - 0.5*poreCentreRadius,
+                           poreCentre[ZZ] + 0.3*poreCentreRadius);
+    gmx::RVec chanDirVec(0.5, 1.0, 0.5);
+
+    // create path finder:
+    InplaneOptimisedProbePathFinder pfm(params,
+                                        initProbePos,
+                                        chanDirVec,
+                                        &pbc,
+                                        nbhPos,
+                                        vdwRadii);
+
+    // set path finder parameters:
+    // TODO: have to transfer all parameters from constructor to here:
+    PathFindingParameters par;
+    par.setProbeStepLength(params["pfProbeStepLength"]);
+    par.setMaxProbeRadius(params["pfProbeMaxRadius"]);
+    par.setMaxProbeSteps(params["pfProbeMaxSteps"]);
+    pfm.setParameters(par);
+
+    // find and extract path and path points:
+    pfm.findPath();
+    std::vector<real> radii = pfm.pathRadii();
+    std::vector<gmx::RVec> points = pfm.pathPoints();
+
+    // check that no points are negative:
+    std::function<bool(real)> lt;
+    lt = std::bind(isLesserThan, std::placeholders::_1, 0.0);
+    int nNegative = std::count_if(radii.begin(), radii.end(), lt);
+    ASSERT_GE(0, nNegative);
+
+    // check that no more than two points exceed the termination radius:
+    std::function<bool(real)> gt;
+    gt = std::bind(isGreaterThan, std::placeholders::_1, params["pfProbeMaxRadius"]);
+    int nGreaterLimit = std::count_if(radii.begin(), radii.end(), gt);
+    ASSERT_GE(2, nGreaterLimit);
+
+    // extract the pore internal points:
+    std::vector<real> internalRadii;
+    std::vector<gmx::RVec> internalPoints;
+    for(unsigned int i = 0; i < radii.size(); i++)
+    {
+        if( points[i][poreDir] >= poreCentre[poreDir] - 0.5*poreLength &&
+            points[i][poreDir] <= poreCentre[poreDir] + 0.5*poreLength )
+        {
+            internalPoints.push_back(points[i]);
+            internalRadii.push_back(radii[i]);
+        }
+    }
+
+    // check that all internal radii have the minimal free distance:
+    real minFreeRadTol = 10*std::numeric_limits<real>::epsilon();
+    for(unsigned int i = 0; i < internalRadii.size(); i++)
+    {
+        ASSERT_LE(poreMinFreeRadius - minFreeRadTol, internalRadii[i]);
+    }
+
+    // check that all internal radii have less than the maximal free distance:
+    real maxFreeRadTol = 10*std::numeric_limits<real>::epsilon();
+    for(unsigned int i = 0; i < internalRadii.size(); i++)
+    {
+        ASSERT_GE(poreMaxFreeRadius + maxFreeRadTol, internalRadii[i]);
+    }
+
+    // check that all internal points lie on the centreline:
+    real clDistTol = 10*std::numeric_limits<real>::epsilon();
+    for(unsigned int i = 0; i < internalPoints.size(); i++)
+    {
+        ASSERT_NEAR(poreCentre[notPoreDirA],
+                    internalPoints[i][notPoreDirA],
+                    clDistTol);
+        ASSERT_NEAR(poreCentre[notPoreDirB],
+                    internalPoints[i][notPoreDirB],
+                    clDistTol);
+    }
+}
 
 
 /*!
@@ -488,126 +497,124 @@ class InplaneOptimisedProbePathFinderTest : public ::testing::Test
  * such as the pore and van-der-Waals radii, the initial probe position, and
  * the channel direction vector are slightly different.
  */
-// NOTE: this test fails in Travis cloud, but not locally
-// NOTE: could be a memory issue?
-// TEST_F(InplaneOptimisedProbePathFinderTest, InplaneOptimisedProbePathFinderZDirTest)
-// {
-//     // set up periodic boundary conditions:
-//     t_pbc pbc;
-//     set_pbc(&pbc, 1, boxMat_);
-//
-//     // set parameters to defaults:
-//     std::map<std::string, real> params = params_;
-//
-//     // define pore parameters:
-//     real poreLength = 3.0;
-//     real poreCentreRadius = 0.25;
-//     real poreVdwRadius = 0.2;
-//     gmx::RVec poreCentre(0.0, 0.0, 0.0);
-//     int poreDir = ZZ;
-//     int notPoreDirA = XX;
-//     int notPoreDirB = YY;
-//
-//     // calculate true pore radius:
-//     real poreMinFreeRadius = poreCentreRadius - poreVdwRadius;
-//     real poreMaxFreeRadius = std::sqrt(std::pow(poreVdwRadius/4.0, 2.0) +
-//                              std::pow(poreCentreRadius, 2.0)) - poreVdwRadius;
-//
-//     // create pore pointing in the z-direction:
-//     std::vector<gmx::RVec> particleCentres = makePore(poreLength,
-//                                                       poreCentreRadius,
-//                                                       poreVdwRadius,
-//                                                       poreCentre,
-//                                                       poreDir);
-//     std::vector<real> vdwRadii;
-//     vdwRadii.insert(vdwRadii.begin(), particleCentres.size(), poreVdwRadius);
-//
-//     // prepare an analysis neighborhood:
-//     gmx::AnalysisNeighborhood nbh;
-//     nbh.setCutoff(0.0);
-//     nbh.setXYMode(false);
-//     nbh.setMode(gmx::AnalysisNeighborhood::eSearchMode_Grid);
-//
-//     // prepare neighborhood search:
-//     gmx::AnalysisNeighborhoodPositions nbhPos(particleCentres);
-//     gmx::AnalysisNeighborhoodSearch nbSearch = nbh.initSearch(&pbc,
-//                                                               nbhPos);
-//
-//     // prepare path finder:
-//     gmx::RVec initProbePos(poreCentre[XX] + 0.0*poreCentreRadius,
-//                            poreCentre[YY] - 0.0*poreCentreRadius,
-//                            poreCentre[ZZ] + 0.0*poreCentreRadius);
-//     gmx::RVec chanDirVec(-0.0, 0.0, 1.0);
-//
-//     // create path finder:
-//     InplaneOptimisedProbePathFinder pfm(params,
-//                                         initProbePos,
-//                                         chanDirVec,
-//                                         &pbc,
-//                                         nbhPos,
-//                                         vdwRadii);
-//
-//     // set path finder parameters:
-//     // TODO: have to transfer all parameters from constructor to here:
-//     PathFindingParameters par;
-//     par.setProbeStepLength(params["pfProbeStepLength"]);
-//     par.setMaxProbeRadius(params["pfProbeMaxRadius"]);
-//     par.setMaxProbeSteps(params["pfProbeMaxSteps"]);
-//     pfm.setParameters(par);
-//
-//     // find and extract path and path points:
-//     pfm.findPath();
-//     std::vector<real> radii = pfm.pathRadii();
-//     std::vector<gmx::RVec> points = pfm.pathPoints();
-//
-//     // check that no points are negative:
-//     std::function<bool(real)> lt;
-//     lt = std::bind(isLesserThan, std::placeholders::_1, 0.0);
-//     int nNegative = std::count_if(radii.begin(), radii.end(), lt);
-//     ASSERT_GE(0, nNegative);
-//
-//     // check that no more than two points exceed the termination radius:
-//     std::function<bool(real)> gt;
-//     gt = std::bind(isGreaterThan, std::placeholders::_1, params["pfProbeMaxRadius"]);
-//     int nGreaterLimit = std::count_if(radii.begin(), radii.end(), gt);
-//     ASSERT_GE(2, nGreaterLimit);
-//
-//     // extract the pore internal points:
-//     std::vector<real> internalRadii;
-//     std::vector<gmx::RVec> internalPoints;
-//     for(unsigned int i = 0; i < radii.size(); i++)
-//     {
-//         if( points[i][poreDir] >= poreCentre[poreDir] - 0.5*poreLength &&
-//             points[i][poreDir] <= poreCentre[poreDir] + 0.5*poreLength )
-//         {
-//             internalPoints.push_back(points[i]);
-//             internalRadii.push_back(radii[i]);
-//         }
-//     }
-//
-//     // check that all internal radii have the minimal free distance:
-//     real minFreeRadTol = 10.0*std::numeric_limits<real>::epsilon();
-//     for(unsigned int i = 0; i < internalRadii.size(); i++)
-//     {
-//         ASSERT_LE(poreMinFreeRadius - minFreeRadTol, internalRadii[i]);
-//     }
-//
-//     // check that all internal radii have less than the maximal free distance:
-//     real maxFreeRadTol = 10.0*std::numeric_limits<real>::epsilon();
-//     for(unsigned int i = 0; i < internalRadii.size(); i++)
-//     {
-//         ASSERT_GE(poreMaxFreeRadius + maxFreeRadTol, internalRadii[i]);
-//     }
-//
-//     // check that all internal points lie on the centreline:
-//     real clDistTol = 10.0*std::numeric_limits<real>::epsilon();
-//     for(unsigned int i = 0; i < internalPoints.size(); i++)
-//     {
-//         ASSERT_NEAR(poreCentre[notPoreDirA],
-//                     internalPoints[i][notPoreDirA],
-//                     clDistTol);
-//         ASSERT_NEAR(poreCentre[notPoreDirB],
-//                     internalPoints[i][notPoreDirB],
-//                     clDistTol);
-//     }
-// }
+TEST_F(InplaneOptimisedProbePathFinderTest, InplaneOptimisedProbePathFinderZDirTest)
+{
+    // set up periodic boundary conditions:
+    t_pbc pbc;
+    set_pbc(&pbc, 1, boxMat_);
+
+    // set parameters to defaults:
+    std::map<std::string, real> params = params_;
+
+    // define pore parameters:
+    real poreLength = 3.0;
+    real poreCentreRadius = 0.25;
+    real poreVdwRadius = 0.2;
+    gmx::RVec poreCentre(0.0, 0.0, 0.0);
+    int poreDir = ZZ;
+    int notPoreDirA = XX;
+    int notPoreDirB = YY;
+
+    // calculate true pore radius:
+    real poreMinFreeRadius = poreCentreRadius - poreVdwRadius;
+    real poreMaxFreeRadius = std::sqrt(std::pow(poreVdwRadius/4.0, 2.0) +
+                             std::pow(poreCentreRadius, 2.0)) - poreVdwRadius;
+
+    // create pore pointing in the z-direction:
+    std::vector<gmx::RVec> particleCentres = makePore(poreLength,
+                                                      poreCentreRadius,
+                                                      poreVdwRadius,
+                                                      poreCentre,
+                                                      poreDir);
+    std::vector<real> vdwRadii;
+    vdwRadii.insert(vdwRadii.begin(), particleCentres.size(), poreVdwRadius);
+
+    // prepare an analysis neighborhood:
+    gmx::AnalysisNeighborhood nbh;
+    nbh.setCutoff(0.0);
+    nbh.setXYMode(false);
+    nbh.setMode(gmx::AnalysisNeighborhood::eSearchMode_Grid);
+
+    // prepare neighborhood search:
+    gmx::AnalysisNeighborhoodPositions nbhPos(particleCentres);
+    gmx::AnalysisNeighborhoodSearch nbSearch = nbh.initSearch(&pbc,
+                                                              nbhPos);
+
+    // prepare path finder:
+    gmx::RVec initProbePos(poreCentre[XX] + 0.0*poreCentreRadius,
+                           poreCentre[YY] - 0.0*poreCentreRadius,
+                           poreCentre[ZZ] + 0.0*poreCentreRadius);
+    gmx::RVec chanDirVec(-0.0, 0.0, 1.0);
+
+    // create path finder:
+    InplaneOptimisedProbePathFinder pfm(params,
+                                        initProbePos,
+                                        chanDirVec,
+                                        &pbc,
+                                        nbhPos,
+                                        vdwRadii);
+
+    // set path finder parameters:
+    // TODO: have to transfer all parameters from constructor to here:
+    PathFindingParameters par;
+    par.setProbeStepLength(params["pfProbeStepLength"]);
+    par.setMaxProbeRadius(params["pfProbeMaxRadius"]);
+    par.setMaxProbeSteps(params["pfProbeMaxSteps"]);
+    pfm.setParameters(par);
+
+    // find and extract path and path points:
+    pfm.findPath();
+    std::vector<real> radii = pfm.pathRadii();
+    std::vector<gmx::RVec> points = pfm.pathPoints();
+
+    // check that no points are negative:
+    std::function<bool(real)> lt;
+    lt = std::bind(isLesserThan, std::placeholders::_1, 0.0);
+    int nNegative = std::count_if(radii.begin(), radii.end(), lt);
+    ASSERT_GE(0, nNegative);
+
+    // check that no more than two points exceed the termination radius:
+    std::function<bool(real)> gt;
+    gt = std::bind(isGreaterThan, std::placeholders::_1, params["pfProbeMaxRadius"]);
+    int nGreaterLimit = std::count_if(radii.begin(), radii.end(), gt);
+    ASSERT_GE(2, nGreaterLimit);
+
+    // extract the pore internal points:
+    std::vector<real> internalRadii;
+    std::vector<gmx::RVec> internalPoints;
+    for(unsigned int i = 0; i < radii.size(); i++)
+    {
+        if( points[i][poreDir] >= poreCentre[poreDir] - 0.5*poreLength &&
+            points[i][poreDir] <= poreCentre[poreDir] + 0.5*poreLength )
+        {
+            internalPoints.push_back(points[i]);
+            internalRadii.push_back(radii[i]);
+        }
+    }
+
+    // check that all internal radii have the minimal free distance:
+    real minFreeRadTol = 10.0*std::numeric_limits<real>::epsilon();
+    for(unsigned int i = 0; i < internalRadii.size(); i++)
+    {
+        ASSERT_LE(poreMinFreeRadius - minFreeRadTol, internalRadii[i]);
+    }
+
+    // check that all internal radii have less than the maximal free distance:
+    real maxFreeRadTol = 10.0*std::numeric_limits<real>::epsilon();
+    for(unsigned int i = 0; i < internalRadii.size(); i++)
+    {
+        ASSERT_GE(poreMaxFreeRadius + maxFreeRadTol, internalRadii[i]);
+    }
+
+    // check that all internal points lie on the centreline:
+    real clDistTol = 10.0*std::numeric_limits<real>::epsilon();
+    for(unsigned int i = 0; i < internalPoints.size(); i++)
+    {
+        ASSERT_NEAR(poreCentre[notPoreDirA],
+                    internalPoints[i][notPoreDirA],
+                    clDistTol);
+        ASSERT_NEAR(poreCentre[notPoreDirB],
+                    internalPoints[i][notPoreDirB],
+                    clDistTol);
+    }
+}
