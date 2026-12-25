@@ -151,12 +151,12 @@ TEST_F(GaussianDensityDerivativeTest,
 
         gdd.q_ = gdd.setupCoefQ(sample.size());
         gdd.epsPrime_ = gdd.setupScaledTolerance(sample.size());
-        gdd.rc_ = gdd.setupCutoffRadius();
-        gdd.trunc_ = gdd.setupTruncationNumber();
-
         // obtain cluster centres:
         std::vector<real> centres = gdd.setupClusterCentres();
         gdd.centres_ = centres;
+
+        gdd.rc_ = gdd.setupCutoffRadius();
+        gdd.trunc_ = gdd.setupTruncationNumber();
 
         // largest and smallest cluster centre:
         real cMin = *std::min_element(centres.begin(), centres.end());
@@ -251,8 +251,8 @@ TEST_F(GaussianDensityDerivativeTest, GaussianDensityDerivativeTruncationTest)
                 // determine required coefficients:
                 gdd.q_ = gdd.setupCoefQ(sample.size());
                 gdd.epsPrime_ = gdd.setupScaledTolerance(sample.size());
-                gdd.rc_ = gdd.setupCutoffRadius();
                 gdd.centres_ = gdd.setupClusterCentres();
+                gdd.rc_ = gdd.setupCutoffRadius();
 
                 // calculate truncation number:
                 unsigned int trunc = gdd.setupTruncationNumber();
@@ -386,8 +386,8 @@ TEST_F(GaussianDensityDerivativeTest, GaussianDensityDerivativeCoefBTest)
                 // determine required coefficients:
                 gdd.q_ = gdd.setupCoefQ(sample.size());
                 gdd.epsPrime_ = gdd.setupScaledTolerance(sample.size());
-                gdd.rc_ = gdd.setupCutoffRadius();
                 gdd.centres_ = gdd.setupClusterCentres();
+                gdd.rc_ = gdd.setupCutoffRadius();
                 gdd.idx_ = gdd.setupClusterIndices(sample);
                 gdd.trunc_ = gdd.setupTruncationNumber();
 
