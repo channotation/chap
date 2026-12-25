@@ -98,6 +98,21 @@ find_library(BLAS_LIB
                  PATHS ${LAPACKE_SEARCH_PATHS}
                  PATH_SUFFIXES ${PATH_SUFFIXES_LIST})
 
+# Some BLAS implementations provide CBLAS without a separate libcblas.
+# Only use the selected BLAS library if it actually exports the C interface.
+if(NOT CBLAS_LIB AND BLAS_LIB)
+  include(CMakePushCheckState)
+  include(CheckFunctionExists)
+  cmake_push_check_state(RESET)
+  set(CMAKE_REQUIRED_LIBRARIES "${BLAS_LIB}")
+  unset(LAPACKE_BLAS_HAS_CBLAS CACHE)
+  check_function_exists(cblas_sgemm LAPACKE_BLAS_HAS_CBLAS)
+  cmake_pop_check_state()
+  if(LAPACKE_BLAS_HAS_CBLAS)
+    set(CBLAS_LIB "${BLAS_LIB}")
+  endif()
+endif()
+
 ## TODO: Get version components
 # ------------------------------------------------------------------------
 #  Extract version information
@@ -135,7 +150,11 @@ if (LAPACKE_FOUND)
       ) #NOT MSVC
     set(MATH_LIB m)
   endif()
-  list(APPEND LAPACKE_LIBRARIES ${LAPACKE_LIB} ${LAPACK_LIB} ${BLAS_LIB} ${CBLAS_LIB})
+  list(APPEND LAPACKE_LIBRARIES ${LAPACKE_LIB} ${LAPACK_LIB})
+  if(NOT "${CBLAS_LIB}" STREQUAL "${BLAS_LIB}")
+    list(APPEND LAPACKE_LIBRARIES ${CBLAS_LIB})
+  endif()
+  list(APPEND LAPACKE_LIBRARIES ${BLAS_LIB})
   # Check for a common combination, and find required gfortran support libraries
 
   if(1)
