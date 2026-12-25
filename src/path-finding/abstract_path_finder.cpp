@@ -32,7 +32,9 @@
  * Constructor sets parameter values to nonsensical values and flags to false.
  */
 PathFindingParameters::PathFindingParameters()
-    : probeStepLength_(-1.0)
+    : nbhCutoff_(-1.0)
+    , nbhCutoffIsSet_(false)
+    , probeStepLength_(-1.0)
     , probeStepLengthIsSet_(false)
     , maxProbeRadius_(-1.0)
     , maxProbeRadiusIsSet_(false)
